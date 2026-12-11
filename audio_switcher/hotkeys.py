@@ -168,7 +168,7 @@ def read_pressed(owner_thread: int) -> Optional[Tuple[int, set]]:
             modifiers |= flag
     pressed = {
         vk for vk in range(0x08, 0xFF)
-        if vk not in KeyPoller.MODIFIER_VKS and user32.GetAsyncKeyState(vk) & 0x8000
+        if user32.GetAsyncKeyState(vk) & 0x8000
     }
     return modifiers, pressed
 
@@ -184,8 +184,10 @@ class KeyPoller:
     不用键盘钩子：钩子容易被杀毒软件当成记录键盘的程序，而且要及时返回。
     """
 
-    # 修饰键本身的虚拟键码：Ctrl / Alt / Shift
-    MODIFIER_VKS = (0x11, 0x12, 0x10)
+    # 修饰键（含左右键变体）：Ctrl / Alt / Shift。Windows 在按下 Ctrl 时会把
+    # VK_CONTROL 和 VK_LCONTROL 一起报告，这两个键码都要当作「还在按修饰键」忽略掉，
+    # 否则用户一按 Ctrl 就会被提示「这个键不支持」。
+    MODIFIER_VKS = (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5)
     MODIFIER_FLAGS = ((MOD_CONTROL, 0x11), (MOD_ALT, 0x12), (MOD_SHIFT, 0x10))
 
     def __init__(self, interval: float = 0.02, read=None) -> None:
@@ -223,6 +225,7 @@ class KeyPoller:
                     self._away = True
                     continue
                 modifiers, pressed = state
+                pressed = {vk for vk in pressed if vk not in self.MODIFIER_VKS}
                 if self._away:
                     # 刚从别的程序切回来：此刻已经按着的键不算新按下，松开再按才算
                     self._away = False

@@ -113,6 +113,25 @@ def test_poller_reports_a_new_key_press_with_its_modifiers():
         poller.stop()
 
 
+def test_modifier_key_variants_are_not_reported_as_keys():
+    """按下 Ctrl 时系统会同时报告 VK_LCONTROL：不能把它当成「按了一个键」。
+
+    真机上的教训：不忽略它，用户一按 Ctrl 就被提示「这个键不支持」。
+    """
+    poller = KeyPoller(interval=0.001, read=feed([
+        (MOD_CONTROL, {0x11, 0xA2}),                # 刚按下左 Ctrl
+        (MOD_CONTROL, {0x11, 0xA2}),                # 还按着
+        (MOD_CONTROL, {0x11, 0xA2, VK_SPACE}),      # 再按空格
+    ]))
+    poller.start()
+    try:
+        assert collect(poller, 1) == [(MOD_CONTROL, VK_SPACE)]
+        time.sleep(0.03)
+        assert poller.take() is None                # 0xA2 没有被当成按键报上来
+    finally:
+        poller.stop()
+
+
 def test_pressing_again_after_release_is_a_new_press():
     poller = KeyPoller(interval=0.001, read=feed([
         (MOD_CONTROL, {VK_SPACE}),

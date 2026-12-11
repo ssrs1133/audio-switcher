@@ -1,0 +1,4 @@
+pycaw==20260927
+comtypes==1.5.0
+pystray==0.19.5
+Pillow==11.3.0
